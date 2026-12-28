@@ -1,0 +1,126 @@
+'use strict';
+// Every pattern in here was written for these tests. Never paste in one that somebody sells.
+const P = window.Parser;
+const results = [];
+function test(name, fn) { try { fn(); results.push([true, name]); } catch (e) { results.push([false, `${name}: ${e.message}`]); } }
+function eq(got, want, what = '') { const g = JSON.stringify(got); const w = JSON.stringify(want); if (g !== w) throw new Error(`${what} got ${g}, wanted ${w}`); }
+const read = (s) => P.parse(s.split('\n'));
+const sum = (t, have = null) => { try { const r = P.run(P.tidy(t), have); return [r.c, r.p]; } catch { return null; } };
+const counts = (p) => p.rows.map((r) => r.st);
+
+test('crochet maths', () => {
+  eq(sum('6 sc in magic ring'), [0, 6]);
+  eq(sum('MR, 6 sc'), [0, 6]);
+  eq(sum('Inc in each st around', 6), [6, 12]);
+  eq(sum('2 sc in each st around', 6), [6, 12]);
+  eq(sum('[Inc] x6'), [6, 12]);
+  eq(sum('6 inc'), [6, 12]);
+  eq(sum('inc x 6'), [6, 12]);
+  eq(sum('(sc, inc) x 6'), [12, 18]);
+  eq(sum('(1 sc, 1 inc)×6'), [12, 18]);
+  eq(sum('*sc in next 2 st, inc; rep from * around', 18), [18, 24]);
+  eq(sum('*3 sc, inc* repeat 6 times'), [24, 30]);
+  eq(sum('(sc in next 4 sts, inv dec) 6 times'), [36, 30]);
+  eq(sum('sc in each st around', 36), [36, 36]);
+  eq(sum('sc around', 36), [36, 36]);
+  eq(sum('sc2tog 6 times', 12), null, 'no brackets');
+  eq(sum('dec around', 12), [12, 6]);
+  eq(sum('2 dec, 5 sc, sl st to first st, ch 1'), [9, 7]);
+  eq(sum('5 sc, (dc, tr, dc) in next st, 5 sc'), [11, 13]);
+  eq(sum('5 sc, ch 4, skip 4 stitches, 5 sc'), [14, 14]);
+  eq(sum('25 sc (in the chains)'), [25, 25]);
+});
+test('knitting maths', () => {
+  eq(sum('Knit', 40), [40, 40]);
+  eq(sum('Purl across', 40), [40, 40]);
+  eq(sum('*K2, p2; rep from * to end', 40), [40, 40]);
+  eq(sum('*K1, P1* to end', 41), null, 'does not divide');
+  eq(sum('K1, ssk, k to last 3 sts, k2tog, k1', 40), [40, 38]);
+  eq(sum('K2, *yo, k2tog; rep from * to last 2 sts, k2', 20), [20, 20]);
+  eq(sum('K1, m1, k to last 1 st, m1, k1', 20), [20, 22]);
+  eq(sum('Bind off 5 sts, knit to end', 20), [20, 15]);
+});
+test('things it cannot add up are left alone', () => eq([sum('crochet along the edge'), sum('sc in each st around'), sum('work as before')], [null, null, null]));
+test('counts written many ways', () => {
+  const st = (t) => P.given(t).st;
+  eq(['(sc, inc) x 6 (18)', 'inc around [12]', '12 sc = 12', 'sc around (36 sts)', '14 sc. (14) [3 rounds total]', '[sc] x7 (7) 2 rounds', '9 sc, ch 3, sk 3 (9 sc + 3 chs)', '22 sc (22) fasten off', 'inc around. 12 sts'].map(st), [18, 12, 12, 36, 14, 7, 12, 22, 12]);
+  eq(st('knit to end. 60 (66, 72) sts'), [60, 66, 72]);
+  eq([st('(sc, inc) (6) times'), st('5 sc, 10 sc'), st('stop when you have 3 stitches left')], [null, null, null]);
+});
+test('labels', () => {
+  const l = (t) => (P.readLabel(t) || { list: null }).list;
+  eq(l('Rnd 1: 6 sc in MR'), [1]);
+  eq(l('Row3. sc across'), [3]);
+  eq(l('R4-6: sc around'), [4, 5, 6]);
+  eq(l('Rnds 12&13: 21 sc'), [12, 13]);
+  eq(l('Rounds 7 to 9 – sc'), [7, 8, 9]);
+  eq(l('Row 1 - 6 sc in ring'), [1]);
+  eq(l('2nd row: purl'), [2]);
+  eq(l('Vuelta 2: 6 aum (12)'), [2]);
+  eq([l('Rows 1-4 form the pattern.'), l('Row your boat'), l('R2 looks fiddly but is not')], [null, null, null]);
+});
+const BEAR = `Button the Bear
+Materials
+- DK weight yarn in honey
+- 3 mm crochet hook
+- 8mm safety eyes
+Abbreviations
+sc - single crochet
+HEAD
+Rnd 1: 6 sc in MR (6)
+Rnd 2: inc in each st around (12)
+Rnd 3: (sc, inc) x 6 (18)
+Rnds 4-6: sc in each st around (18)
+Place the eyes between rounds 3 and 4.
+Rnd 7: (sc, dec) x 6 (12)
+
+Stuff firmly.
+Rnd 8: dec x 6 (6)
+Fasten off and close.
+
+ARMS (make 2)
+Rnd 1: 5 sc in MR
+Rnd 2: inc in each st around
+Rnd 3-5: sc in each st
+around
+Leave a long tail.`;
+test('a whole crochet pattern', () => {
+  const p = read(BEAR);
+  eq(p.parts.map((q) => [q.name, q.make, q.rows.length]), [['Head', 1, 8], ['Arms', 2, 5]]);
+  eq(counts(p.parts[0]), [6, 12, 18, 18, 18, 18, 12, 6]);
+  eq(counts(p.parts[1]), [5, 10, 10, 10, 10]);
+  eq(p.parts[1].rows[4].text, 'sc in each st around');
+  eq(p.parts[0].rows[6].before, 'Place the eyes between rounds 3 and 4.');
+  eq(p.parts[0].rows[7].before, 'Stuff firmly.');
+  eq([p.craft, p.tools, p.weight], ['crochet', [3], 'DK']);
+  eq(p.materials, ['DK weight yarn in honey', '3 mm crochet hook', '8mm safety eyes']);
+});
+test('a wrong count is pointed out', () => {
+  const p = read('Body\nRnd 1: 6 sc in MR (6)\nRnd 2: inc x 6 (12)\nRnd 3: (sc, inc) x 6 (19)');
+  eq(p.parts[0].rows.map((r) => r.flag || 0), [0, 0, 18]);
+});
+test('knitting: cast on, repeats and every other row', () => {
+  const p = read('Scarf\nCast on 30 sts.\nRow 1 (RS): Knit\nRow 2: Purl\nRepeat rows 1-2 3 more times\nRow 9: *k1, p1; rep from * to end\nRepeat row 9 until it measures 20 cm');
+  eq(p.parts[0].rows.length, 10);
+  eq(counts(p.parts[0]).slice(0, 9), Array(9).fill(30));
+  eq([p.parts[0].rows[7].text, p.parts[0].rows[9].open], ['Purl', true]);
+  const q = read('Shawl\nCO 5 sts\nRow 1: k1, yo, k to last 1 st, yo, k1\nRow 2 and all even rows: purl\nRow 3: knit\nRow 5: knit');
+  eq(q.parts[0].rows.map((r) => [r.n, r.st]), [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]]);
+});
+test('rows that point at a stitch pattern', () => {
+  const p = read('Stitch pattern\nRow 1: Knit\nRow 2: Purl\n\nSleeve (make 2)\nCast on 20 stitches\nWork 4 rows in garter stitch.\n\nNow work the stitch pattern 3 times.\n\nRow 11: Knit');
+  const s = p.parts[1];
+  eq([p.parts[0].ref, s.name, s.make, s.rows.length], [true, 'Sleeve', 2, 11]);
+  eq(s.rows.slice(4, 7).map((r) => r.text), ['Knit', 'Purl', 'Knit']);
+});
+test('sections without rounds become steps', () => {
+  const p = read('Leaf\nRow 1: 5 sc (5)\nRow 2: 5 sc (5)\n\nFinishing:\nSew the two leaves together and weave in the ends.');
+  eq(p.parts.map((q) => [q.name, !!q.rows[0].step]), [['Leaf', false], ['Finishing', true]]);
+});
+test('a print-friendly copy is not read twice', () => eq(read(`${BEAR}\nEasy Print Version\n${BEAR}`).parts.length, 2));
+test('plain numbered rounds', () => eq(counts(read('Ball\n1. 6 sc in MR (6)\n2. inc around (12)\n3. sc around (12)').parts[0]), [6, 12, 12]));
+test('nothing to find', () => eq(read('Hello\nThis is a chart-only pattern.').parts, []));
+
+const bad = results.filter((r) => !r[0]);
+document.getElementById('summary').textContent = bad.length ? `${bad.length} of ${results.length} failed` : `All ${results.length} passed`;
+for (const [ok, name] of results) { const li = document.createElement('li'); li.textContent = `${ok ? '✓' : '✗'} ${name}`; if (!ok) li.className = 'fail'; document.getElementById('results').append(li); }

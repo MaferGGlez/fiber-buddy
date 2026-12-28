@@ -1,0 +1,1 @@
+document.body.insertAdjacentHTML('beforeend', ['open', 'happy', 'asleep', 'read'].map((m, i) => Spider.draw(m, ['#f6b73c', '#ff8f7a', '#7fc9a4', '#6aa9f0'][i])).join('') + ['#f6b73c', '#e85d75', '#2b2b38', '#f7f1e6', '#5fa777', '#8f6bd8'].map(Spider.ball).join(''));

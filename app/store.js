@@ -28,16 +28,18 @@
   };
   const cleanPart = (q) => ({ id: okId(q.id), name: str(q.name, 60) || 'Part', make: int(q.make, 1, 50, 1), rows: list(q.rows, 3000).map((r) => cleanRow(obj(r))), after: str(q.after, 1500), ref: !!q.ref, word: ['row', 'round'].includes(q.word) ? q.word : '', start: Number.isFinite(q.start) ? q.start : null, begin: ['ring', 'chain'].includes(q.begin) ? q.begin : '' });
   const cleanPattern = (p) => ({ id: okId(p.id), title: str(p.title, 80) || 'Untitled pattern', craft: p.craft === 'knit' ? 'knit' : 'crochet', file: ['pdf', 'docx'].includes(p.file) ? p.file : '', tools: list(p.tools, 12).map((n) => dec(n)).filter(Boolean), weight: str(p.weight, 30), materials: list(p.materials, 40).map((m) => str(m, 200)).filter(Boolean), parts: list(p.parts, 200).map((q) => cleanPart(obj(q))), mine: !!p.mine, by: str(p.by, 60), notes: str(p.notes, 3000), added: int(p.added, 0, 1e14, Date.now()) });
-  const cleanProject = (p) => ({
+  // The first pattern plus any others mixed in, each with its own size. If the first one is gone, the next takes its place.
+  const patternsIn = (p) => { const seen = new Set(); return [{ id: p.pattern, size: p.size }, ...list(p.more, 20).map(obj)].filter((x) => x.id && !seen.has(x.id) && seen.add(x.id)).map((x) => ({ id: okId(x.id), size: int(x.size, 0, 20, 0) })); };
+  const cleanProject = (p, [first, ...more] = patternsIn(p)) => ({
     id: okId(p.id), name: str(p.name, 60) || 'My project', craft: p.craft === 'knit' ? 'knit' : 'crochet',
     status: STATUSES.includes(p.status) ? p.status : 'active', theme: THEMES.includes(p.theme) ? p.theme : THEMES[0],
-    pattern: p.pattern ? okId(p.pattern) : null, size: int(p.size, 0, 20, 0),
+    pattern: first ? first.id : null, size: first ? first.size : 0, more,
     yarns: list(p.yarns, 40).map((y) => ({ id: okId(obj(y).id), use: dec(obj(y).use, 1) })),
-    tools: list(p.tools, 12).map((n) => dec(n)).filter(Boolean),
-    materials: list(p.materials, 60).map((m) => ({ text: str(obj(m).text), done: !!obj(m).done })).filter((m) => m.text),
+    tools: list(p.tools, 30).map((n) => dec(n)).filter(Boolean),
+    materials: list(p.materials, 200).map((m) => ({ text: str(obj(m).text), done: !!obj(m).done })).filter((m) => m.text),
     notes: str(p.notes, 5000), photo: !!p.photo, writing: !!p.writing && !!p.pattern, stitch: str(p.stitch, 10),
-    at: Object.fromEntries(Object.entries(obj(p.at)).slice(0, 200).map(([k, v]) => [okId(k), int(v, 0, 1e6, 0)])),
-    skip: list(p.skip, 200).map(okId), part: p.part ? okId(p.part) : null, reps: int(p.reps, 0, 99999, 0),
+    at: Object.fromEntries(Object.entries(obj(p.at)).slice(0, 1000).map(([k, v]) => [okId(k), int(v, 0, 1e6, 0)])),
+    skip: list(p.skip, 1000).map(okId), part: p.part ? okId(p.part) : null, reps: int(p.reps, 0, 99999, 0),
     free: { n: int(obj(p.free).n, 0, 99999, 0), goal: int(obj(p.free).goal, 0, 99999, 0), st: int(obj(p.free).st, 0, 99999, 0) },
     made: int(p.made, 0, 1e14, Date.now()), touched: int(p.touched, 0, 1e14, Date.now()),
   });

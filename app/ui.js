@@ -54,30 +54,37 @@
 
   // ---------- progress ----------
   const patternOf = (p) => (p.pattern && find('patterns', p.pattern)) || null;
-  const partsOf = (p) => { const t = patternOf(p); return t ? t.parts.filter((q) => q.rows.length && !p.skip.includes(q.id)) : []; };
+  const patternsOf = (p) => [p.pattern, ...p.more.map((x) => x.id)].map((id) => id && find('patterns', id)).filter(Boolean);
+  const ownerOf = (p, q) => patternsOf(p).find((t) => t.parts.includes(q)) || null;
+  // While you write your own, its parts belong to the writing page and only the other patterns are counted.
+  const partsOf = (p) => patternsOf(p).filter((t) => !(p.writing && t.id === p.pattern)).flatMap((t) => t.parts.filter((q) => q.rows.length && !p.skip.includes(q.id)));
+  const isWriting = (p) => p.writing && !!patternOf(p) && !partsOf(p).some((q) => q.id === p.part);
+  // Two patterns can both have a Head, so say whose it is.
+  const partName = (p, q) => { const t = partsOf(p).some((x) => x !== q && x.name.toLowerCase() === q.name.toLowerCase() && ownerOf(p, x) !== ownerOf(p, q)) && ownerOf(p, q); return t ? `${q.name} (${t.title})` : q.name; };
   const need = (q) => q.make * q.rows.length;
   const at = (p, q) => Math.min(p.at[q.id] || 0, need(q));
   function progress(p) {
-    if (p.writing && patternOf(p)) return { done: patternOf(p).parts.reduce((a, q) => a + q.rows.length, 0), total: 0, part: null };
+    if (isWriting(p)) return { done: patternOf(p).parts.reduce((a, q) => a + q.rows.length, 0), total: 0, part: null };
     const parts = partsOf(p);
     if (!parts.length) return { done: p.free.n, total: p.free.goal, part: null };
     const part = parts.find((q) => q.id === p.part) || parts.find((q) => at(p, q) < need(q)) || parts[parts.length - 1];
     return { done: parts.reduce((a, q) => a + at(p, q), 0), total: parts.reduce((a, q) => a + need(q), 0), part };
   }
-  const word = (p, q) => (q && q.word) || (p.craft === 'knit' ? 'row' : 'round');
-  const stitches = (row, p) => (Array.isArray(row.st) ? row.st[Math.min(p.size, row.st.length - 1)] : row.st);
+  const word = (p, q) => (q && q.word) || (((q && p.more.length && ownerOf(p, q)) || p).craft === 'knit' ? 'row' : 'round');
+  const sizeOf = (p, q) => { const t = p.more.length && ownerOf(p, q); const x = t && p.more.find((m) => m.id === t.id); return x ? x.size : p.size; };
+  const stitches = (row, p, q) => (Array.isArray(row.st) ? row.st[Math.min(sizeOf(p, q), row.st.length - 1)] : row.st);
   const sizesIn = (t) => (t ? Math.max(1, ...t.parts.flatMap((q) => q.rows.map((r) => (Array.isArray(r.st) ? r.st.length : 1)))) : 1);
   const colourOf = (p) => { const y = p.yarns.map((u) => find('yarns', u.id)).find(Boolean); return y ? y.hex : { lilac: '#8f6bd8', butter: '#f08a3c', pink: '#e85d8a', mint: '#3f9d72', sky: '#4a86d9', peach: '#e0603f' }[p.theme]; };
   const leftOf = (y) => Math.max(0, Math.round((y.skeins - S.data.projects.reduce((a, p) => a + p.yarns.filter((u) => u.id === y.id).reduce((b, u) => b + u.use, 0), 0)) * 100) / 100);
   function where(p) {
     const g = progress(p);
-    if (p.writing) return g.done ? `${many(g.done, word(p))} written` : 'Ready to write';
+    if (isWriting(p)) return g.done ? `${many(g.done, word(p))} written` : 'Ready to write';
     if (!g.part) return g.total ? `${cap(word(p))} ${g.done} of ${g.total}` : g.done ? many(g.done, word(p)) : 'Not started';
     if (g.done >= g.total) return 'All rounds done';
     const d = at(p, g.part);
-    if (d >= need(g.part)) return `${g.part.name} is done`;
+    if (d >= need(g.part)) return `${partName(p, g.part)} is done`;
     const row = g.part.rows[d % g.part.rows.length];
-    return `${g.part.name}${row.n ? `, ${word(p, g.part)} ${row.n}` : ''}`;
+    return `${partName(p, g.part)}${row.n ? `, ${word(p, g.part)} ${row.n}` : ''}`;
   }
   const bar = (g) => h('div.bar-line', { role: 'img', 'aria-label': g.total ? `${Math.round((100 * g.done) / g.total)}% done` : 'Progress' }, h('i', { css: { width: `${g.total ? Math.min(100, (100 * g.done) / g.total) : 0}%` } }));
   const percent = (g) => (g.total ? `${Math.floor(Math.min(100, (100 * g.done) / g.total))}%` : '');
@@ -164,23 +171,34 @@
   function projectPage(id) {
     const p = find('projects', id);
     if (!p) return go('#projects');
-    const t = patternOf(p);
+    const all = patternsOf(p);
     const g = progress(p);
     const body = h('div.wrap.body');
     if (p.photo) { const img = h('img.photo', { alt: `Photo of ${p.name}` }); photoInto(img, `photo:${p.id}`); body.append(img); }
-    body.append(h('section.card', null, h('div.row', null, h('div.stack', null, h('h2', null, p.status === 'done' ? 'Finished!' : where(p)), h('p.muted.nums', null, g.part ? `${g.done.toLocaleString()} of ${g.total.toLocaleString()} ${word(p, g.part)}s done` : g.total ? `Goal: ${many(g.total, word(p))}` : p.writing ? 'Writing your own pattern' : 'Counting without a pattern')), h('div.mini', null, drawing(A.web(colourOf(p), g.total ? Math.min(1, g.done / g.total) : (g.done % 10) / 10, 5)), g.total ? h('strong.nums', null, percent(g)) : null)), btn(p.status === 'done' ? 'Open the counter' : p.writing ? 'Keep writing' : g.done ? 'Keep going' : 'Start counting', () => { if (p.status === 'planned') { p.status = 'active'; save(); } go(`#count/${p.id}`); }, 'main wide'),
+    body.append(h('section.card', null, h('div.row', null, h('div.stack', null, h('h2', null, p.status === 'done' ? 'Finished!' : where(p)), h('p.muted.nums', null, g.part ? `${g.done.toLocaleString()} of ${g.total.toLocaleString()} ${word(p, g.part)}s done` : g.total ? `Goal: ${many(g.total, word(p))}` : isWriting(p) ? 'Writing your own pattern' : 'Counting without a pattern')), h('div.mini', null, drawing(A.web(colourOf(p), g.total ? Math.min(1, g.done / g.total) : (g.done % 10) / 10, 5)), g.total ? h('strong.nums', null, percent(g)) : null)), btn(p.status === 'done' ? 'Open the counter' : isWriting(p) ? 'Keep writing' : g.done ? 'Keep going' : 'Start counting', () => { if (p.status === 'planned') { p.status = 'active'; save(); } go(`#count/${p.id}`); }, 'main wide'),
       p.status !== 'done' && g.total && g.done >= g.total ? btn('Mark as finished', () => finish(p), 'wide') : null));
 
     body.append(h('section.card', null, h('h2', null, 'Yarn'), p.yarns.length ? h('div.list', null, p.yarns.map((u) => { const y = find('yarns', u.id); return y && h('button.item', { type: 'button', onclick: () => yarnForm(y) }, ball(y.hex), h('span.stack', null, h('strong', null, [y.name, y.colour].filter(Boolean).join(', ') || 'Yarn'), h('span.muted', null, [special(y), y.weight, mm(y), y.lot && `lot ${y.lot}`, many(u.use, 'skein')].filter(Boolean).join(' · '))), icon('next')); })) : h('p.muted', null, 'No yarn picked yet.'), btn(p.yarns.length ? 'Change yarn' : 'Pick from your shelf', () => projectForm(p, 'yarn'))));
     body.append(h('section.card', null, h('h2', null, p.craft === 'knit' ? 'Needles' : 'Hook'), h('div.pills', null, p.tools.length ? p.tools.map((n) => h('span.pill', null, `${n} mm`)) : h('p.muted', null, 'No size added yet.'))));
     if (p.materials.length) body.append(h('section.card', null, h('h2', null, 'Things you need'), h('div', null, p.materials.map((m) => h('label.check', null, h('input', { type: 'checkbox', checked: m.done, onchange: (e) => { m.done = e.target.checked; save(); } }), h('span', null, m.text))))));
-    if (t) {
-      body.append(h('section.card', null, h('div.row', null, h('h2', null, 'Pattern'), btn('See it all', () => go(`#pattern/${t.id}`))), h('p.muted', null, t.title),
+    for (const t of all) {
+      const mine = p.writing && t.id === p.pattern;
+      const several = all.length > 1;
+      const skipped = t.parts.every((q) => p.skip.includes(q.id));
+      const ids = t.parts.map((q) => q.id);
+      body.append(h('section.card', null, h('div.row', null, h('h2', null, several ? t.title : 'Pattern'), btn('See it all', () => go(`#pattern/${t.id}`))), several ? null : h('p.muted', null, t.title),
         t.parts.length ? h('div.list', null, t.parts.map((q) => {
           const off = p.skip.includes(q.id);
           const d = at(p, q);
-          return h('div.row', null, h('button.item', { type: 'button', disabled: off, onclick: () => { p.part = q.id; save(); go(`#count/${p.id}`); } }, h('span.stack', null, h('strong', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted.nums', null, p.writing || !q.rows.length ? many(q.rows.length, word(p, q)) : off ? 'Not making this one' : d >= need(q) ? 'Done' : q.rows[0].step ? 'To do' : `${d} of ${many(need(q), word(p, q))}`))), p.writing ? null : btn(off ? 'Add' : 'Skip', () => { p.skip = off ? p.skip.filter((x) => x !== q.id) : [...p.skip, q.id]; save(); render(); }));
-        })) : h('p.muted', null, p.writing ? 'Nothing written yet.' : 'No rounds were found in this one, so you count by hand.')));
+          return h('div.row', null, h('button.item', { type: 'button', disabled: off, onclick: () => { p.part = q.id; save(); go(`#count/${p.id}`); } }, h('span.stack', null, h('strong', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted.nums', null, mine || !q.rows.length ? many(q.rows.length, word(p, q)) : off ? 'Not making this one' : d >= need(q) ? 'Done' : q.rows[0].step ? 'To do' : `${d} of ${many(need(q), word(p, q))}`))), mine ? null : btn(off ? 'Add' : 'Skip', () => { p.skip = off ? p.skip.filter((x) => x !== q.id) : [...p.skip, q.id]; save(); render(); }));
+        })) : h('p.muted', null, mine ? 'Nothing written yet.' : several ? 'No rounds were found in this one. Tap See it all to add them.' : 'No rounds were found in this one, so you count by hand.'),
+        several && !mine && t.parts.length > 2 ? btn(skipped ? 'Add all of these' : 'Skip all of these', () => { p.skip = [...p.skip.filter((x) => !ids.includes(x)), ...(skipped ? [] : ids)]; save(); render(); }) : null));
+    }
+    if (all.length) {
+      if (p.status !== 'done') body.append(btn([icon('plus'), 'Add another pattern'], () => {
+        if (S.data.patterns.some((t) => !all.includes(t))) projectForm(p, 'pattern');
+        else { go('#patterns'); toast('Add the other pattern here first, then add it to your project.'); }
+      }));
     } else if (p.status !== 'done') body.append(h('section.card', null, h('h2', null, 'Making it up as you go?'), h('p.muted', null, 'Log your stitches each round and turn this into a pattern you can keep or share.'), btn('Write the pattern', () => { startWriting(p); go(`#count/${p.id}`); })));
     if (p.notes) body.append(h('section.card', null, h('h2', null, 'Notes'), h('p.note', null, p.notes)));
     const pic = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => addPhoto(p, pic.files[0]) });
@@ -216,30 +234,47 @@
     const things = h('textarea', { placeholder: 'One per line: safety eyes, stuffing…', value: mats });
     const notes = h('textarea', { value: draft.notes, placeholder: 'Changes you made, who it’s for…' });
     const status = segments('Status', [['active', 'On the go'], ['planned', 'Planned'], ['done', 'Finished']], draft.status);
-    const sizeBox = h('div');
-    const pattern = h('select', { onchange: () => usePattern(find('patterns', pattern.value)) }, h('option', { value: '' }, 'No pattern, just count'), isNew ? h('option', { value: NEW }, 'Write my own as I go') : null, S.data.patterns.map((t) => h('option', { value: t.id }, t.title)));
-    pattern.value = write ? NEW : draft.pattern || '';
+    // One entry for each pattern in the project; the first one leads.
+    const chosen = write ? [{ id: NEW, size: 0 }] : [{ id: draft.pattern || '', size: draft.size }, ...draft.more.map((x) => ({ ...x }))];
+    if (start === 'pattern') { if (chosen[0].id) chosen.push({ id: '', size: 0 }); }
+    const patternBox = h('div.patterns');
     let fromYarn = null; // a size suggested by the yarn; a pattern's own size wins
-    let size = null;
     let craftBox = craft;
     const craftSlot = h('div', null, craft.el);
-    function drawSize() {
-      const n = sizesIn(find('patterns', pattern.value));
-      size = n > 1 ? h('select', null, Array.from({ length: n }, (_, i) => h('option', { value: i }, `Size ${i + 1}${i === 0 ? ' (first number in the pattern)' : ''}`))) : null;
-      if (size) size.value = String(Math.min(draft.size, n - 1));
-      sizeBox.replaceChildren(...(size ? [field('Which size are you making?', size)] : []));
+    const others = (c) => chosen.filter((x) => x !== c).map((x) => x.id);
+    function drawPatterns() {
+      patternBox.replaceChildren(...chosen.map((c, i) => {
+        const pick = h('select', { onchange: () => { choose(c, pick.value); drawPatterns(); const again = patternBox.children[Math.min(i, chosen.length - 1)].querySelector('select'); again.focus(); } },
+          h('option', { value: '' }, i ? 'Pick a pattern' : 'No pattern, just count'), isNew && !i ? h('option', { value: NEW }, 'Write my own as I go') : null, S.data.patterns.filter((t) => !others(c).includes(t.id)).map((t) => h('option', { value: t.id }, t.title)));
+        pick.value = c.id;
+        const n = sizesIn(find('patterns', c.id));
+        const size = n > 1 ? h('select', { onchange: () => { c.size = Number(size.value); } }, Array.from({ length: n }, (_, k) => h('option', { value: k }, `Size ${k + 1}${k === 0 ? ' (first number in the pattern)' : ''}`))) : null;
+        if (size) { c.size = Math.min(c.size, n - 1); size.value = String(c.size); }
+        const box = field(i ? `Pattern ${i + 1}` : 'Pattern', pick);
+        return h('div.stack', null, i ? h('div.row.extra', null, box, iconBtn('close', `Take out pattern ${i + 1}`, () => { choose(c, ''); chosen.splice(chosen.indexOf(c), 1); drawPatterns(); })) : box, size ? field('Which size are you making?', size) : null);
+      }), ...(chosen.every((c) => c.id) && S.data.patterns.some((t) => !others(null).includes(t.id)) ? [btn([icon('plus'), 'Add another pattern'], () => { chosen.push({ id: '', size: 0 }); drawPatterns(); patternBox.children[chosen.length - 1].querySelector('select').focus(); })] : []));
     }
-    // Picking a pattern fills in whatever is still empty.
-    function usePattern(t) {
-      drawSize();
-      if (!t) return;
-      if (!name.value.trim()) name.value = t.title;
-      if (!tools.value.trim() || (tools.value === fromYarn && t.tools.length)) tools.value = t.tools.join(', ');
-      if (!things.value.trim() || things.value === mats) { things.value = t.materials.join('\n'); mats = things.value; }
-      craftBox = segments('Craft', [['crochet', 'Crochet'], ['knit', 'Knitting']], t.craft);
-      craftSlot.replaceChildren(craftBox.el);
+    // A pattern brings its hook sizes and materials along, and takes them away again if you change your mind.
+    function choose(c, id) {
+      const old = find('patterns', c.id);
+      const t = find('patterns', id);
+      const rest = others(c).map((x) => find('patterns', x)).filter(Boolean);
+      const lead = chosen[0] === c;
+      const got = new Set(draft.materials.filter((m) => m.done).map((m) => m.text));
+      const lines = things.value.split('\n').map((x) => x.trim()).filter(Boolean).filter((x) => !(old && old.materials.includes(x)) || got.has(x) || rest.some((r) => r.materials.includes(x)));
+      if (t) lines.push(...t.materials.filter((x) => !lines.includes(x)));
+      things.value = lines.join('\n');
+      if (t && t.tools.length && tools.value === fromYarn) tools.value = '';
+      const sizes = tools.value.split(/[^\d.]+/).filter(Boolean).map(Number);
+      if (t && (!lead || !sizes.length)) tools.value = [...new Set([...sizes, ...t.tools])].join(', ');
+      if (t && !name.value.trim()) name.value = t.title;
+      if (t && lead) { craftBox = segments('Craft', [['crochet', 'Crochet'], ['knit', 'Knitting']], t.craft); craftSlot.replaceChildren(craftBox.el); }
+      c.id = id;
+      c.size = 0;
+      if (lead && !id && chosen.length > 1) chosen.shift();
     }
-    if (isNew && patternId) usePattern(find('patterns', patternId)); else drawSize();
+    if (patternId) { const c = chosen[chosen.length - 1]; c.id = ''; choose(c, patternId); }
+    drawPatterns();
 
     const shelf = h('div.picks');
     const drawShelf = () => {
@@ -257,23 +292,27 @@
     const drawColours = () => colours.replaceChildren(...S.THEMES.map((c) => h('button.swatch', { type: 'button', 'aria-label': cap(c), 'aria-pressed': String(draft.theme === c), css: { background: `var(--${c})` }, onclick: () => { draft.theme = c; drawColours(); colours.children[S.THEMES.indexOf(c)].focus(); } })));
     drawColours();
     const yarnSet = h('fieldset', null, h('legend', null, 'Yarn from your shelf'), shelf);
-    const s = openSheet(isNew ? 'New project' : 'Edit project', field('Name', name), field('Pattern', pattern), sizeBox, craftSlot, yarnSet, field('Hook or needle sizes in mm', tools), field('Things you need', things), h('fieldset', null, h('legend', null, 'Status'), status.el), h('fieldset', null, h('legend', null, 'Color'), colours), field('Notes', notes),
+    const s = openSheet(isNew ? 'New project' : 'Edit project', field('Name', name), patternBox, craftSlot, yarnSet, field('Hook or needle sizes in mm', tools), field('Things you need', things), h('fieldset', null, h('legend', null, 'Status'), status.el), h('fieldset', null, h('legend', null, 'Color'), colours), field('Notes', notes),
       btn(isNew ? 'Create project' : 'Save', () => {
-        const t = find('patterns', pattern.value);
+        const list = chosen.filter((c) => find('patterns', c.id));
+        const t = list[0] && find('patterns', list[0].id);
         const before = new Map(draft.materials.map((m) => [m.text, m.done]));
-        const switched = (draft.pattern || null) !== (t ? t.id : null);
-        const next = S.cleanProject({ ...draft, name: name.value.trim() || (t ? t.title : 'My project'), pattern: t ? t.id : null, craft: craftBox.value, size: size ? size.value : 0, status: status.value, notes: notes.value,
+        const switched = !!p && (p.pattern || null) !== (t ? t.id : null);
+        const had = p ? patternsOf(p) : [];
+        const fresh = list.map((c) => find('patterns', c.id)).filter((x) => !had.includes(x)).flatMap((x) => x.parts);
+        const next = S.cleanProject({ ...draft, name: name.value.trim() || (t ? t.title : 'My project'), pattern: t ? t.id : null, size: t ? list[0].size : 0, more: list.slice(1), craft: craftBox.value, status: status.value, notes: notes.value,
           tools: tools.value.split(/[^\d.]+/).filter(Boolean), materials: things.value.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => ({ text: x, done: !!before.get(x) })), touched: isNew ? Date.now() : draft.touched });
-        if (t && (isNew || switched)) { next.skip = t.parts.filter((q) => q.ref).map((q) => q.id); next.part = null; }
+        next.skip = [...next.skip.filter((x) => !fresh.some((q) => q.id === x)), ...fresh.filter((q) => q.ref).map((q) => q.id)];
+        if (!patternsOf(next).some((x) => x.parts.some((q) => q.id === next.part))) next.part = null;
         if (switched) next.writing = false;
-        if (isNew && pattern.value === NEW) startWriting(next);
+        if (isNew && chosen[0].id === NEW) startWriting(next);
         if (isNew) S.data.projects.push(next); else S.data.projects[S.data.projects.findIndex((x) => x.id === p.id)] = next;
         save();
         closeAll();
         if (isNew) go(`#${next.writing ? 'count' : 'project'}/${next.id}`); else render();
       }, 'main wide'),
       isNew ? null : btn('Delete project', () => ask('Delete this project?', `${p.name} and its progress will be gone for good. Its yarn goes back to your shelf.`, 'Delete', () => { S.data.projects = S.data.projects.filter((x) => x.id !== p.id); S.files.drop(`photo:${p.id}`).catch(() => {}); save(); closeAll(); go('#projects'); }), 'danger wide'));
-    if (start === 'yarn') yarnSet.scrollIntoView(); else s.body.scrollTop = 0;
+    if (start === 'yarn') yarnSet.scrollIntoView(); else if (start === 'pattern') patternBox.scrollIntoView(); else s.body.scrollTop = 0;
   }
 
   // ---------- counting ----------
@@ -291,11 +330,11 @@
   function countPage(id, focus) {
     const p = find('projects', id);
     if (!p) return go('#projects');
-    if (p.writing && patternOf(p)) return writePage(p, focus);
+    if (isWriting(p)) return writePage(p, focus);
     keepAwake(true);
-    const t = patternOf(p);
     const g = progress(p);
     const q = g.part;
+    const t = (q && ownerOf(p, q)) || patternOf(p);
     const len = q ? q.rows.length : 0;
     const d = q ? at(p, q) : p.free.n;
     const allDone = q && d >= need(q);
@@ -335,14 +374,15 @@
     } else if (between) {
       const rest = partsOf(p).filter((x) => at(p, x) < need(x));
       const nextPart = rest.find((x) => partsOf(p).indexOf(x) > partsOf(p).indexOf(q)) || rest[0];
-      inner.append(h('p.does', null, allDone ? (rest.length ? `${q.name} finished! ${many(rest.length, 'part')} to go.` : 'That was the last one. You made it!') : `Number ${copy} is done. ${q.make - copy} to go.`));
+      inner.append(h('p.does', null, allDone ? (rest.length ? `${q.name} finished! ${many(rest.length, 'part')} to go.` : p.writing ? `${q.name} finished! Back to your own part.` : 'That was the last one. You made it!') : `Number ${copy} is done. ${q.make - copy} to go.`));
       if (q.after) inner.append(h('div.tip', null, h('strong', null, 'Before you move on'), h('p.note', null, q.after)));
       if (!allDone) main = h('button.done', { type: 'button', onclick: () => { begun = `${q.id}:${d}`; countPage(id, true); } }, `Start number ${copy + 1}`);
-      else if (nextPart) main = h('button.done', { type: 'button', onclick: () => { p.part = nextPart.id; begun = `${nextPart.id}:${at(p, nextPart)}`; save(); countPage(id, true); } }, `Start ${nextPart.name}`);
+      else if (nextPart) main = h('button.done', { type: 'button', onclick: () => { p.part = nextPart.id; begun = `${nextPart.id}:${at(p, nextPart)}`; save(); countPage(id, true); } }, `Start ${partName(p, nextPart)}`);
+      else if (p.writing) main = h('button.done', { type: 'button', onclick: () => { p.part = null; shownAt = null; save(); render(); } }, 'Back to writing');
       else main = h('button.done', { type: 'button', onclick: () => { finish(p); go(`#project/${p.id}`); } }, 'Finish project');
     } else {
-      const st = stitches(row, p);
-      const prev = i > 0 ? stitches(q.rows[i - 1], p) : null;
+      const st = stitches(row, p, q);
+      const prev = i > 0 ? stitches(q.rows[i - 1], p, q) : null;
       if (row.before) inner.append(h('div.tip', null, h('strong', null, `Before this ${row.step ? 'step' : w}`), h('p.note', null, row.before)));
       inner.append(h('p.does.note', { cls: row.text.length > 110 ? 'long' : '' }, row.text));
       if (st) {
@@ -361,13 +401,16 @@
     undo.disabled = d === 0 && !p.reps;
     const has = t && t.file;
     view.replaceChildren(h('div.count', { cls: p.theme },
-      h('div.wrap.tint.top', null, h('div.bar', null, iconBtn('back', 'Back to project', () => go(`#project/${p.id}`)), q ? h('button.btn', { type: 'button', onclick: () => pickPart(p) }, icon('list'), h('span', null, q.make > 1 ? `${q.name}, ${copy} of ${q.make}` : q.name)) : h('button.btn', { type: 'button', onclick: () => freeForm(p) }, h('span', null, p.name)), has ? iconBtn('page', 'See the original pattern', () => original(t)) : null)),
+      h('div.wrap.tint.top', null, h('div.bar', null, iconBtn('back', 'Back to project', () => go(`#project/${p.id}`)), q ? h('button.btn', { type: 'button', onclick: () => pickPart(p) }, icon('list'), h('span', null, q.make > 1 ? `${partName(p, q)}, ${copy} of ${q.make}` : partName(p, q))) : h('button.btn', { type: 'button', onclick: () => freeForm(p) }, h('span', null, p.name)), has ? iconBtn('page', 'See the original pattern', () => original(t)) : null)),
       h('div.wrap.stage.tint', null, big, h('div.lane', null, web.el)),
       h('div.panel', { cls: p.theme }, h('div.wrap', null, inner, h('div.acts', null, undo, main)))));
     if (focus) { main.focus({ preventScroll: true }); say(`${label} ${number}`); }
   }
   function pickPart(p) {
-    openSheet('Parts', h('div.list', null, partsOf(p).map((q) => h('button.item', { type: 'button', onclick: () => { p.part = q.id; begun = `${q.id}:${at(p, q)}`; save(); closeAll(); render(); } }, h('span.stack', null, h('strong', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted.nums', null, at(p, q) >= need(q) ? 'Done' : q.rows[0].step ? 'To do' : `${at(p, q)} of ${many(need(q), word(p, q))}`)), icon('next')))));
+    const item = (q) => h('button.item', { type: 'button', onclick: () => { p.part = q.id; begun = `${q.id}:${at(p, q)}`; save(); closeAll(); render(); } }, h('span.stack', null, h('strong', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted.nums', null, at(p, q) >= need(q) ? 'Done' : q.rows[0].step ? 'To do' : `${at(p, q)} of ${many(need(q), word(p, q))}`)), icon('next'));
+    const from = patternsOf(p).map((t) => [t, partsOf(p).filter((q) => t.parts.includes(q))]).filter(([, parts]) => parts.length);
+    openSheet('Parts', from.map(([t, parts]) => [patternsOf(p).length > 1 ? h('h3', null, t.title) : null, h('div.list', null, parts.map(item))]),
+      p.writing ? btn([icon('edit'), 'Write my own part'], () => { p.part = null; shownAt = null; save(); closeAll(); render(); }, 'wide') : null);
   }
   function jump(p, q) {
     const len = q.rows.length;
@@ -395,7 +438,8 @@
   function startWriting(p) {
     const t = S.cleanPattern({ title: p.name, craft: p.craft, mine: true });
     S.data.patterns.push(t);
-    Object.assign(p, { pattern: t.id, writing: true, at: {}, skip: [], part: null, reps: 0 });
+    const more = p.pattern ? [{ id: p.pattern, size: p.size }, ...p.more] : [];
+    Object.assign(p, { pattern: t.id, size: 0, more, writing: true, part: null, reps: 0 });
     if (p.status === 'planned') p.status = 'active';
     save();
   }
@@ -489,7 +533,7 @@
   }
   function writtenParts(p, t) {
     openSheet('Parts', t.parts.length ? h('div.list', null, t.parts.map((q) => h('button.item', { type: 'button', onclick: () => { p.part = q.id; shownAt = null; save(); closeAll(); render(); } }, h('span.stack', null, h('strong', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted.nums', null, many(q.rows.length, word(p, q)))), icon('next')))) : null,
-      btn([icon('plus'), 'New part'], () => { closeAll(); partStart(p, t); }, 'wide'), t.parts.some((q) => q.rows.length) ? btn('Finish the pattern', () => { closeAll(); endWriting(p, t); }, 'wide') : null);
+      btn([icon('plus'), 'New part'], () => { closeAll(); partStart(p, t); }, 'wide'), t.parts.some((q) => q.rows.length) ? btn('Finish the pattern', () => { closeAll(); endWriting(p, t); }, 'wide') : null, partsOf(p).length ? btn('Parts from other patterns', () => { closeSheet(); pickPart(p); }, 'wide') : null);
   }
   function partStart(p, t) {
     const knit = p.craft === 'knit';
@@ -653,6 +697,8 @@
     if (t.mine && rows.length) body.append(btn([icon('upload'), 'Export pattern'], () => exportForm(t), writer ? '' : 'main wide'));
     if (maker) body.append(btn([icon('edit'), 'Write more'], () => { maker.writing = true; maker.part = null; save(); go(`#count/${maker.id}`); }));
     if (!writer) body.append(btn('Start a project with this', () => projectForm(null, '', id), t.mine ? '' : 'main wide'));
+    const open = S.data.projects.filter((p) => p.status !== 'done' && !patternsOf(p).includes(t));
+    if (!writer && open.length) body.append(btn([icon('plus'), 'Add to a project'], () => openSheet('Add to which project?', h('div.list', null, open.map((p) => h('button.item', { type: 'button', onclick: () => { closeSheet(); projectForm(p, 'pattern', id); } }, balls(p, 1), h('span.stack', null, h('strong', null, p.name), h('span.muted', null, patternsOf(p).map((x) => x.title).join(', ') || 'No pattern yet')), icon('next')))))));
     if (t.file) body.append(btn([icon('page'), 'See the original'], () => original(t)));
     body.append(...t.parts.map((q) => h('details', { open: openParts.has(q.id), ontoggle: (e) => { if (e.target.open) openParts.add(q.id); else openParts.delete(q.id); } },
       h('summary', null, icon('next'), h('span.stack', null, h('h3', null, q.name, q.make > 1 ? ` ×${q.make}` : ''), h('span.muted', null, q.rows[0] && q.rows[0].step ? 'A step to tick off' : [many(q.rows.length, q.word || (t.craft === 'knit' ? 'row' : 'round')), q.ref && 'for looking up'].filter(Boolean).join(', ')))),
@@ -698,9 +744,15 @@
   }
   function patternForm(t) {
     const title = text(t.title, { maxlength: 80 });
-    const used = S.data.projects.filter((p) => p.pattern === t.id);
+    const used = S.data.projects.filter((p) => patternsOf(p).includes(t));
     openSheet('Pattern', field('Name', title), btn('Save', () => { t.title = title.value.trim() || t.title; save(); closeAll(); render(); }, 'main wide'),
-      btn('Delete pattern', () => ask('Delete this pattern?', used.length ? `${used.map((p) => p.name).join(', ')} will lose its rounds and progress.` : 'The rounds and the saved file will be gone for good.', 'Delete', () => { S.data.patterns = S.data.patterns.filter((x) => x !== t); used.forEach((p) => { p.pattern = null; p.writing = false; p.at = {}; p.part = null; p.skip = []; }); S.files.drop(`pattern:${t.id}`).catch(() => {}); save(); closeAll(); go('#patterns'); }), 'danger wide'));
+      btn('Delete pattern', () => ask('Delete this pattern?', used.length ? `${used.map((p) => p.name).join(', ')} will lose its rounds and the progress on them.` : 'The rounds and the saved file will be gone for good.', 'Delete', () => { S.data.patterns = S.data.patterns.filter((x) => x !== t); used.forEach((p) => {
+        const gone = t.parts.map((q) => q.id);
+        const left = [{ id: p.pattern, size: p.size }, ...p.more].filter((x) => x.id !== t.id);
+        if (p.pattern === t.id) p.writing = false;
+        Object.assign(p, { pattern: left.length ? left[0].id : null, size: left.length ? left[0].size : 0, more: left.slice(1), skip: p.skip.filter((x) => !gone.includes(x)), part: gone.includes(p.part) ? null : p.part });
+        gone.forEach((x) => { delete p.at[x]; });
+      }); S.files.drop(`pattern:${t.id}`).catch(() => {}); save(); closeAll(); go('#patterns'); }), 'danger wide'));
   }
   async function original(t) {
     const pages = h('div.pages', { role: 'status' }, 'Opening…');

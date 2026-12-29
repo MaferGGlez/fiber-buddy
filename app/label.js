@@ -3,9 +3,10 @@
   'use strict';
   // [English name, how it's written on labels]
   const FIBERS = [['Merino wool', /merino/], ['Alpaca', /alpa[ck]a|alpaga/], ['Mohair', /moh?air/], ['Cashmere', /cashmere|kaschmir|cachemire|cachemir/], ['Angora', /angora/], ['Silk', /\bsilk|seide|\bsoie|\bseda\b|\bseta\b|zijde/], ['Linen', /linen|leinen|\blin\b|\blino\b/], ['Hemp', /hemp|hanf|cáñamo|chanvre/], ['Bamboo', /bamb[ouú]/],
-    ['Cotton', /cotton|baumwolle|\bcoton|cotone|algod[oóã]|katoen|bomull|bomuld|pamuk/], ['Acrylic', /a[ck]r[yií]l/], ['Nylon', /nylon|p[oó]l[iy]amid/], ['Polyester', /p[oó]l[iyií]e?ster|polyester/], ['Viscose', /vis[ck]os|rayon/], ['Lyocell', /lyocell|tencel/], ['Modal', /modal/], ['Elastane', /elast[ah]n?e?|spandex|lycra/], ['Metallic', /metall?i[cqsz]|lurex/],
+    ['Cotton', /cotton|baumwolle|\bcoton|cotone|algod[oóã]|katoen|bomull|bomuld|pamuk/], ['Acrylic', /a[ck]r[yií]l/], ['Nylon', /nylon|nailon|p[oó]l[iy]amid/], ['Polyester', /p[oó]l[iyií]e?ster|polyester/], ['Viscose', /vis[ck]os|rayon/], ['Lyocell', /lyocell|tencel/], ['Modal', /modal/], ['Elastane', /elast[ah]n?e?|spandex|lycra/], ['Metallic', /metall?i[cqsz]|lurex/],
     ['Wool', /\bwool|wolle|\blaine|\blana\b|\blã\b|\bwol\b|\bull\b|\buld\b|\byün\b/], ['Other fibers', /other fib|otras fibras|autres fibres|sonstige/]];
-  const fiberOf = (s) => (FIBERS.find(([, re]) => re.test(s.toLowerCase())) || [''])[0];
+  // Tried with and without accents: "poliéster" and "poliester" are the same thing.
+  const fiberOf = (s) => { const a = s.toLowerCase(); const b = a.normalize('NFD').replace(/\p{M}/gu, ''); return (FIBERS.find(([, re]) => re.test(a) || re.test(b)) || [''])[0]; };
 
   // How the yarn is made, which is not the same as what it's made of.
   const KINDS = [['Chenille', /chenill?e|chenilla|velvet|velluto|terciopelo|\bplush/], ['Fuzzy', /faux fur|\bfuzzy|\bfurry|eyelash|peluche|\bbrushed/], ['Bouclé', /boucl[eé]|bucl[eé]/], ['T-shirt', /t-?shirt yarn|trapillo/], ['Cord', /macram[eé]|\bcord(?:ed)?\b|cordón/], ['Roving', /\broving|single[- ]ply|\b1[- ]ply/], ['Tweed', /tweed/], ['Glitter', /glitter|sparkl|sequin|lurex|lentejuela/]];
@@ -34,7 +35,7 @@
 
   const LOT = '(?:dye\\s*-?lot|colou?r\\s*lot|lot(?:\\s*(?:no|nr|number))?|lote|partida|tint(?:e|ada)|partie|farbpartie|batch(?:\\s*no)?|bain|bagno|verfbad|badnr|parti)';
   const COLOUR = '(?:colou?r(?:\\s*(?:name|no|nr|number|way|code))?|colorway|shade(?:\\s*(?:name|no|number))?|farbe|farb-?nr|couleur|coloris|colore|kleur|farve|renk|col)';
-  const JUNK = /^colou?rs?\W*$|\b(?:may|vary|between|lots)\b|made in|manufactur|distribut|imported|www\.|https?:|\.com\b|@|©|all rights|please|keep this|retain|enough|sufficient|same (?:dye )?lot|ensure|guarantee|free pattern|scan|gauge|tension|\bsts?\b|stitch|rows?\b|\b10 ?cm\b|4 ?(?:in|inch|")|needles?\b|\bhooks?\b|aiguilles|nadeln|agujas|ganchillo|crochet\b|wash|tumble|iron|bleach|dry clean|lavar|waschen|laver|recycl|oeko|standard|net ?w|weight|yards?|\byds?\b|category|composition|contents?$|fib(?:er|re) content|^contains|customer|address|\bltd\b|\binc\b|gmbh|s\.a\./i;
+  const JUNK = /:\s*$|\bpeso\b|gramaje|metraje|textur|estambre (?:suave|para)|hecho en|importad|fabricad|lavar a|tejer|composici|contenido|longitud|^colou?rs?\W*$|\b(?:may|vary|between|lots)\b|made in|manufactur|distribut|imported|www\.|https?:|\.com\b|@|©|all rights|please|keep this|retain|enough|sufficient|same (?:dye )?lot|ensure|guarantee|free pattern|scan|gauge|tension|\bsts?\b|stitch|rows?\b|\b10 ?cm\b|4 ?(?:in|inch|")|needles?\b|\bhooks?\b|aiguilles|nadeln|agujas|ganchillo|crochet\b|wash|tumble|iron|bleach|dry clean|lavar|waschen|laver|recycl|oeko|standard|net ?w|weight|yards?|\byds?\b|category|composition|contents?$|fib(?:er|re) content|^contains|customer|address|\bltd\b|\binc\b|gmbh|s\.a\./i;
   const CARE = /\b(?:hand wash|machine wash|wash(?:able)?|tumble dry|do not (?:bleach|iron|tumble|wring)|dry flat|lay flat|dry clean|cool iron)\b/i;
 
   const amount = (s) => Number(/^\d{1,3}[.,]\d{3}$/.test(s) ? s.replace(/[.,]/, '') : s.replace(',', '.'));

@@ -159,6 +159,11 @@ test('label: color and lot on one line, weight after the name', () => { label('Y
 test('label: hand dyed with a 75/25 blend', () => label('Hand dyed by Mossy Creek Fibers\nSock Yarn\n75/25 SW Merino/Nylon\n463 yards\n100 grams\nColorway: Midnight Fern', { name: 'Mossy Creek Fibers', colour: 'Midnight Fern', fiber: '75% merino wool, 25% nylon', weight: 'Fingering', grams: 100, metres: 423 }));
 test('label: all on one line', () => label('Paintbox Yarns Cotton DK Red 414 Lot 88 50g 125m 100% Cotton 4mm', { name: 'Paintbox Yarns Cotton DK', lot: '88', fiber: '100% cotton', weight: 'DK', grams: 50, metres: 125 }));
 test('label: chenille with a bare Spanish hook number', () => label('Nube Chica\nEstambre suave con textura chenille / Soft yarn with chenille texture\nPeso por bola (Ball weight): 40 GR / 1.41 OZ\nLongitud (Yarn length): 48 M / 52.5 YD\nComposición (Composition): 100% Poliéster / 100% Polyester\nTejer con: Gancho #4, agujas #4 / Hook #4, Needles #4', { name: 'Nube Chica', kind: 'Chenille', tool: '4', fiber: '100% polyester', grams: 40, metres: 48 }));
+test('label: only in Spanish', () => {
+  label('Nube Chica\nTextura chenille\nPeso: 40 GR\nLongitud: 48 M\nComposición: 100% Poliéster\nGancho #4\nColor: Rosa\nLote: 221\nHecho en China', { name: 'Nube Chica', colour: 'Rosa', swatch: 'Pink', lot: '221', kind: 'Chenille', tool: '4', fiber: '100% polyester', grams: 40, metres: 48 });
+  eq(['Poliéster', 'POLIESTER', 'Acrílico', 'ACRILICO', 'Algodón', 'Algodon', 'Lana', 'Poliamida', 'Nailon', 'Viscosa', 'Bambú', 'Lino', 'Seda', 'Alpaca', 'Elastano'].map((x) => window.Label.read(`100% ${x}`).fiber), ['polyester', 'polyester', 'acrylic', 'acrylic', 'cotton', 'cotton', 'wool', 'nylon', 'nylon', 'viscose', 'bamboo', 'linen', 'silk', 'alpaca', 'elastane'].map((x) => `100% ${x}`));
+  eq(window.Label.read('60% Algodón 40% Poliéster').fiber, '60% cotton, 40% polyester');
+});
 test('label: hook sizes', () => eq(['Gancho 3 a 4', 'Agujas: 3,5 - 4', 'Hook #3', 'US 8 / 5 mm', 'Aguja 10 cm', 'Hook or needles: 3 mm', '10 x 10 cm'].map(window.Label.tool), ['3–4', '3.5–4', '', '5', '', '3', '']));
 test('label: nothing useful', () => label('', { name: '', colour: '', lot: '', weight: '', fiber: '', grams: 0, metres: 0, notes: '' }));
 test('nothing to find', () => eq(read('Hello\nThis is a chart-only pattern.').parts, []));

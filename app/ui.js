@@ -171,7 +171,7 @@
     body.append(h('section.card', null, h('div.row', null, h('div.stack', null, h('h2', null, p.status === 'done' ? 'Finished!' : where(p)), h('p.muted.nums', null, g.part ? `${g.done.toLocaleString()} of ${g.total.toLocaleString()} ${word(p, g.part)}s done` : g.total ? `Goal: ${many(g.total, word(p))}` : p.writing ? 'Writing your own pattern' : 'Counting without a pattern')), h('div.mini', null, drawing(A.web(colourOf(p), g.total ? Math.min(1, g.done / g.total) : (g.done % 10) / 10, 5)), g.total ? h('strong.nums', null, percent(g)) : null)), btn(p.status === 'done' ? 'Open the counter' : p.writing ? 'Keep writing' : g.done ? 'Keep going' : 'Start counting', () => { if (p.status === 'planned') { p.status = 'active'; save(); } go(`#count/${p.id}`); }, 'main wide'),
       p.status !== 'done' && g.total && g.done >= g.total ? btn('Mark as finished', () => finish(p), 'wide') : null));
 
-    body.append(h('section.card', null, h('h2', null, 'Yarn'), p.yarns.length ? h('div.list', null, p.yarns.map((u) => { const y = find('yarns', u.id); return y && h('button.item', { type: 'button', onclick: () => yarnForm(y) }, ball(y.hex), h('span.stack', null, h('strong', null, [y.name, y.colour].filter(Boolean).join(', ') || 'Yarn'), h('span.muted', null, [y.weight, y.lot && `lot ${y.lot}`, many(u.use, 'skein')].filter(Boolean).join(' · '))), icon('next')); })) : h('p.muted', null, 'No yarn picked yet.'), btn(p.yarns.length ? 'Change yarn' : 'Pick from your shelf', () => projectForm(p, 'yarn'))));
+    body.append(h('section.card', null, h('h2', null, 'Yarn'), p.yarns.length ? h('div.list', null, p.yarns.map((u) => { const y = find('yarns', u.id); return y && h('button.item', { type: 'button', onclick: () => yarnForm(y) }, ball(y.hex), h('span.stack', null, h('strong', null, [y.name, y.colour].filter(Boolean).join(', ') || 'Yarn'), h('span.muted', null, [special(y), y.weight, mm(y), y.lot && `lot ${y.lot}`, many(u.use, 'skein')].filter(Boolean).join(' · '))), icon('next')); })) : h('p.muted', null, 'No yarn picked yet.'), btn(p.yarns.length ? 'Change yarn' : 'Pick from your shelf', () => projectForm(p, 'yarn'))));
     body.append(h('section.card', null, h('h2', null, p.craft === 'knit' ? 'Needles' : 'Hook'), h('div.pills', null, p.tools.length ? p.tools.map((n) => h('span.pill', null, `${n} mm`)) : h('p.muted', null, 'No size added yet.'))));
     if (p.materials.length) body.append(h('section.card', null, h('h2', null, 'Things you need'), h('div', null, p.materials.map((m) => h('label.check', null, h('input', { type: 'checkbox', checked: m.done, onchange: (e) => { m.done = e.target.checked; save(); } }), h('span', null, m.text))))));
     if (t) {
@@ -219,6 +219,7 @@
     const sizeBox = h('div');
     const pattern = h('select', { onchange: () => usePattern(find('patterns', pattern.value)) }, h('option', { value: '' }, 'No pattern, just count'), isNew ? h('option', { value: NEW }, 'Write my own as I go') : null, S.data.patterns.map((t) => h('option', { value: t.id }, t.title)));
     pattern.value = write ? NEW : draft.pattern || '';
+    let fromYarn = null; // a size suggested by the yarn; a pattern's own size wins
     let size = null;
     let craftBox = craft;
     const craftSlot = h('div', null, craft.el);
@@ -233,7 +234,7 @@
       drawSize();
       if (!t) return;
       if (!name.value.trim()) name.value = t.title;
-      if (!tools.value.trim()) tools.value = t.tools.join(', ');
+      if (!tools.value.trim() || (tools.value === fromYarn && t.tools.length)) tools.value = t.tools.join(', ');
       if (!things.value.trim() || things.value === mats) { things.value = t.materials.join('\n'); mats = things.value; }
       craftBox = segments('Craft', [['crochet', 'Crochet'], ['knit', 'Knitting']], t.craft);
       craftSlot.replaceChildren(craftBox.el);
@@ -247,7 +248,7 @@
         const u = draft.yarns.find((x) => x.id === y.id);
         const saved = p ? p.yarns.filter((x) => x.id === y.id).reduce((a, x) => a + x.use, 0) : 0;
         const free = Math.round((leftOf(y) + saved) * 100) / 100;
-        return h('div', null, h('button.pick', { type: 'button', 'aria-pressed': String(!!u), onclick: () => { draft.yarns = u ? draft.yarns.filter((x) => x !== u) : [...draft.yarns, { id: y.id, use: Math.min(1, free) || 1 }]; const i = list.indexOf(y); drawShelf(); shelf.children[i].firstChild.focus(); } }, ball(y.hex), h('span.stack', null, h('strong', null, [y.name, y.colour].filter(Boolean).join(', ') || 'Yarn'), h('span.muted', null, [y.weight, y.lot && `lot ${y.lot}`, `${free} free`].filter(Boolean).join(' · ')))),
+        return h('div', null, h('button.pick', { type: 'button', 'aria-pressed': String(!!u), onclick: () => { draft.yarns = u ? draft.yarns.filter((x) => x !== u) : [...draft.yarns, { id: y.id, use: Math.min(1, free) || 1 }]; if (!u && !tools.value.trim() && /^\d+(?:\.\d+)?$/.test(y.tool)) { tools.value = y.tool; fromYarn = y.tool; } const i = list.indexOf(y); drawShelf(); shelf.children[i].firstChild.focus(); } }, ball(y.hex), h('span.stack', null, h('strong', null, [y.name, y.colour].filter(Boolean).join(', ') || 'Yarn'), h('span.muted', null, [special(y), y.weight, y.lot && `lot ${y.lot}`, `${free} free`].filter(Boolean).join(' · ')))),
           u ? h('label.use', null, number(u.use, { 'aria-label': `Skeins of ${y.name || 'this yarn'} to use`, oninput: (e) => { u.use = toNumber(e.target); } }), h('span.muted', null, 'skeins for this project')) : null);
       }), btn([icon('plus'), list.length ? 'New yarn' : 'Add your first yarn'], () => yarnForm(null, (y) => { draft.yarns.push({ id: y.id, use: Math.min(1, y.skeins) || 1 }); drawShelf(); })));
     };
@@ -529,7 +530,7 @@
     window.addEventListener('hashchange', () => exportForm(t), { once: true });
     go(`#pattern/${t.id}`);
   }
-  const materialsOf = (p) => [...p.yarns.map((u) => { const y = find('yarns', u.id); return y && [`${[y.name, y.colour && `in ${y.colour}`].filter(Boolean).join(' ') || 'Yarn'}${y.weight ? `, ${y.weight} weight` : ''}`, many(u.use, 'skein')].join(', '); }).filter(Boolean),
+  const materialsOf = (p) => [...p.yarns.map((u) => { const y = find('yarns', u.id); return y && [`${[y.name, y.colour && `in ${y.colour}`].filter(Boolean).join(' ') || 'Yarn'}${special(y) ? `, ${special(y).toLowerCase()}` : ''}${y.weight ? `, ${y.weight} weight` : ''}`, many(u.use, 'skein')].join(', '); }).filter(Boolean),
     ...p.tools.map((n) => `${n} mm ${p.craft === 'knit' ? 'needles' : 'crochet hook'}`), ...p.materials.map((m) => m.text)];
 
   function exportForm(t) {
@@ -720,6 +721,8 @@
 
   // ---------- yarn shelf ----------
   let weight = '';
+  const special = (y) => (y.kind && y.kind !== 'Regular' && y.kind !== 'Other' ? y.kind : '');
+  const mm = (y) => (y.tool ? (/\d$/.test(y.tool) ? `${y.tool} mm` : y.tool) : '');
   function shelfPage() {
     const all = S.data.yarns.filter((y) => !y.gone).sort((a, b) => b.added - a.added);
     const weights = P.WEIGHTS.filter((w) => all.some((y) => y.weight === w));
@@ -728,11 +731,25 @@
     const total = Math.round(all.reduce((a, y) => a + leftOf(y), 0) * 100) / 100;
     const body = h('div.wrap.body', null, btn([icon('plus'), 'Add yarn'], () => yarnForm(), 'main wide'));
     if (weights.length > 1) { const sel = h('select', { 'aria-label': 'Yarn weight', onchange: () => { weight = sel.value; render(); } }, h('option', { value: '' }, 'All weights'), weights.map((w) => h('option', { value: w }, w))); sel.value = weight; body.append(sel); }
-    body.append(list.length ? h('div.grid', null, list.map((y) => h('button.tile.yarn-tile', { type: 'button', onclick: () => yarnForm(y) }, ball(y.hex), h('span.stack', null, h('h3', null, y.colour || y.name || 'Yarn'), h('span.muted', null, (y.colour && y.name) || ''), h('span.pills', null, h('span.pill.nums', null, `${leftOf(y)} of ${y.skeins} free`), y.weight ? h('span.pill', null, y.weight) : null)))))
+    body.append(list.length ? h('div.grid', null, list.map((y) => h('button.tile.yarn-tile', { type: 'button', onclick: () => yarnForm(y) }, ball(y.hex), h('span.stack', null, h('h3', null, y.colour || y.name || 'Yarn'), h('span.muted', null, (y.colour && y.name) || ''), h('span.pills', null, h('span.pill.nums', null, `${leftOf(y)} of ${y.skeins} free`), special(y) ? h('span.pill', null, special(y)) : null, y.weight ? h('span.pill', null, y.weight) : null, y.tool ? h('span.pill.nums', null, mm(y)) : null)))))
       : h('section.card.empty', null, h('h2', null, 'Your shelf is empty'), h('p.muted', null, 'Add the yarn you own and you can pick from it when you start a project.')));
     view.replaceChildren(band('mint', [h('strong.big', null, 'Yarn shelf')], all.length ? `${many(total, 'skein')} ready to use` : 'Let’s fill this up', null, all.length ? 'happy' : 'open', all[0] ? all[0].hex : '#ff8f7a'), body);
   }
   const HUES = ['#f7f1e6', '#f4b740', '#ef8a4b', '#e5484d', '#f38fb5', '#8f6bd8', '#4a86d9', '#3aa6a0', '#5fa777', '#8a5a44', '#9a97a3', '#2b2b38'];
+  // The phone's own camera reads the words, right inside a text box; the app only sorts them.
+  function labelForm(fill) {
+    const area = h('textarea', { rows: 7, id: 'label-text', placeholder: 'The words from the label go here' });
+    const err = h('p.error', { role: 'alert' });
+    openSheet('Read a label', h('ol.how', null, h('li', null, 'Tap the box below, then tap it again so a menu pops up.'), h('li', null, 'Choose Scan Text. On newer iPhones it’s inside AutoFill.'), h('li', null, 'Point the camera at the label and tap Insert. Do the back too if you like.')),
+      field('Label text', area), h('p.muted', null, 'You can also paste words copied from a photo.'), err,
+      btn('Fill in the yarn', () => {
+        const got = window.Label.read(area.value);
+        const found = [['name', 'name'], ['colour', 'color'], ['lot', 'dye lot'], ['weight', 'weight'], ['fiber', 'fiber'], ['kind', 'type'], ['tool', 'hook or needles'], ['grams', 'grams'], ['metres', 'meters']].filter(([k]) => got[k]).map(([, n]) => n);
+        if (!found.length) { err.textContent = area.value.trim() ? 'I couldn’t find any yarn details in that. Try the side with the small print.' : 'Scan or paste the label first.'; return; }
+        closeSheet();
+        fill(got, found);
+      }, 'main wide'));
+  }
   function yarnForm(y, then) {
     const v = y || S.cleanYarn({ hex: HUES[S.data.yarns.length % HUES.length], skeins: 1 });
     let hex = v.hex;
@@ -742,6 +759,12 @@
     const fiber = text(v.fiber, { maxlength: 60, placeholder: 'e.g. Cotton' });
     const w = h('select', null, h('option', { value: '' }, 'Not sure'), P.WEIGHTS.map((x) => h('option', { value: x }, x)));
     w.value = v.weight;
+    // Older entries may have these two written in the fiber or the notes.
+    const guess = y && window.Label ? { kind: v.kind || window.Label.kind(`${v.name}\n${v.fiber}\n${v.notes}`), tool: v.tool || window.Label.tool(v.notes) } : { kind: v.kind, tool: v.tool };
+    const kinds = window.Label ? window.Label.KINDS : ['Regular', 'Chenille', 'Other'];
+    const kind = h('select', null, h('option', { value: '' }, 'Not sure'), [...kinds, ...(v.kind && !kinds.includes(v.kind) ? [v.kind] : [])].map((x) => h('option', { value: x }, x)));
+    kind.value = guess.kind;
+    const tool = text(guess.tool, { maxlength: 40, placeholder: 'e.g. 3 or 3.5' });
     const skeins = number(v.skeins);
     const grams = number(v.grams || '');
     const metres = number(v.metres || '');
@@ -754,8 +777,18 @@
     ['Cream', 'Yellow', 'Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Brown', 'Gray', 'Black'].forEach((n, i) => sw.children[i].setAttribute('aria-label', n));
     draw();
     const used = y ? S.data.projects.filter((p) => p.yarns.some((u) => u.id === y.id)) : [];
-    const read = () => S.cleanYarn({ ...v, hex, name: name.value.trim(), colour: colour.value.trim(), lot: lot.value.trim(), fiber: fiber.value.trim(), weight: w.value, skeins: toNumber(skeins), grams: toNumber(grams), metres: toNumber(metres), notes: notes.value });
-    openSheet(y ? 'Edit yarn' : 'New yarn', show, sw, field('Brand and name', name), h('div.two', null, field('Color name', colour), field('Dye lot', lot), field('Weight', w), field('Fiber', fiber)), field('How many skeins do you have?', skeins), h('div.two', null, field('Grams in each', grams), field('Meters in each', metres)), field('Notes', notes),
+    const read = () => S.cleanYarn({ ...v, hex, name: name.value.trim(), colour: colour.value.trim(), lot: lot.value.trim(), fiber: fiber.value.trim(), weight: w.value, kind: kind.value, tool: tool.value.replace(/\s*mm\s*$/i, '').trim(), skeins: toNumber(skeins), grams: toNumber(grams), metres: toNumber(metres), notes: notes.value });
+    const moved = y ? [guess.kind !== v.kind && 'Type', guess.tool !== v.tool && 'Hook or needles'].filter(Boolean) : [];
+    const told = h('p.tip', { role: 'status', hidden: !moved.length }, moved.length ? `I filled in ${moved.join(' and ')} from what you wrote before. Tap Save to keep it.` : '');
+    const fill = (got, found) => {
+      for (const [k, el] of [['name', name], ['colour', colour], ['lot', lot], ['fiber', fiber], ['weight', w], ['kind', kind], ['tool', tool], ['grams', grams], ['metres', metres]]) if (got[k]) el.value = got[k];
+      if (got.notes && !notes.value.includes(got.notes)) notes.value = [notes.value.trim(), got.notes].filter(Boolean).join('\n');
+      const near = ['Cream', 'Yellow', 'Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Brown', 'Gray', 'Black'].indexOf(got.swatch);
+      if (near >= 0) { hex = HUES[near]; own.value = hex; draw(); }
+      told.hidden = false;
+      told.textContent = `Found: ${found.join(', ')}. Have a quick look, cameras can misread small print.`;
+    };
+    openSheet(y ? 'Edit yarn' : 'New yarn', show, window.Label ? btn([icon('camera'), 'Read a label'], () => labelForm(fill), 'wide') : null, told, sw, field('Brand and name', name), h('div.two', null, field('Color name', colour), field('Dye lot', lot), field('Type', kind), field('Fiber', fiber), field('Weight', w), field('Hook or needles, mm', tool)), field('How many skeins do you have?', skeins), h('div.two', null, field('Grams in each', grams), field('Meters in each', metres)), field('Notes', notes),
       used.length ? h('p.muted', null, `Used in ${used.map((p) => p.name).join(', ')}`) : null,
       btn(y ? 'Save' : 'Put it on the shelf', () => { const n = read(); if (y) S.data.yarns[S.data.yarns.findIndex((x) => x.id === y.id)] = n; else S.data.yarns.push(n); save(); closeSheet(); if (then) then(n); if (!stack.length) render(); }, 'main wide'),
       y ? btn('Copy as a new color or lot', () => { closeSheet(); const c = S.cleanYarn({ ...read(), id: S.id(), lot: '', skeins: 1, added: Date.now() }); S.data.yarns.push(c); save(); render(); yarnForm(c); }, 'wide') : null,

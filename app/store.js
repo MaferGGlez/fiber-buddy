@@ -17,7 +17,7 @@
   const okId = (v) => (/^[\w-]{1,40}$/.test(str(v)) ? str(v) : id());
   const count = (v) => (Array.isArray(v) ? v.slice(0, 20).map((n) => int(n, 0, 99999, 0)) : v === null || v === undefined || v === '' ? null : int(v, 0, 99999, null));
 
-  const cleanYarn = (y) => ({ id: okId(y.id), name: str(y.name, 80), colour: str(y.colour, 60), hex: root.Spider.safe(y.hex), weight: str(y.weight, 30), fiber: str(y.fiber, 60), lot: str(y.lot, 40), skeins: dec(y.skeins, 1), grams: dec(y.grams), metres: dec(y.metres), notes: str(y.notes, 2000), gone: !!y.gone, added: int(y.added, 0, 1e14, Date.now()) });
+  const cleanYarn = (y) => ({ id: okId(y.id), name: str(y.name, 80), colour: str(y.colour, 60), hex: root.Spider.safe(y.hex), weight: str(y.weight, 30), fiber: str(y.fiber, 60), kind: str(y.kind, 20), tool: str(y.tool, 40), lot: str(y.lot, 40), skeins: dec(y.skeins, 1), grams: dec(y.grams), metres: dec(y.metres), notes: str(y.notes, 2000), gone: !!y.gone, added: int(y.added, 0, 1e14, Date.now()) });
   const cleanRow = (r) => {
     const out = { n: r.n === null || r.n === undefined ? null : int(r.n, 0, 99999, null), text: str(r.text, 1500), st: count(r.st) };
     if (['given', 'maths', 'sum'].includes(r.how)) out.how = r.how;

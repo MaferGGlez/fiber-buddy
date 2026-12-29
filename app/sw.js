@@ -1,6 +1,6 @@
 // Keeps a copy of the app so it opens without internet. Uses the newest version when online.
 const CACHE = 'fiber-buddy-app';
-const FILES = ['./', 'style.css', 'parser.js', 'reader.js', 'spider.js', 'store.js', 'demo.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/grandstander.woff2'];
+const FILES = ['./', 'style.css', 'parser.js', 'reader.js', 'spider.js', 'store.js', 'demo.js', 'export.js', 'ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/grandstander.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));

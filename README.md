@@ -6,6 +6,7 @@ Everything is stored only on the device; the app has no server and sends nothing
 - **Projects**: yarn, hook or needle sizes, things you need, notes, a photo, and a round counter.
 - **Round counter**: tap when a round is done. It shows the instructions, how many stitches you should have, and reminders at the right moment. The spider spins a web in the project's yarn color as you go: a finished part is a finished web.
 - **Patterns**: reads a PDF, Word (.docx) or text file into parts, rounds and stitch counts. Every round can be edited.
+- **Write your own**: log the stitches of each round as you make it. The app writes the instruction from the change in count, you can edit it, and at the end it makes a PDF (or plain text) to keep or share.
 - **Yarn shelf**: brand, color, dye lot, weight, fiber, skeins. Projects pick from the shelf, and it shows what's still free.
 
 ## Getting it on the phone
@@ -30,6 +31,10 @@ A stitch count comes from one of three places:
 When the instructions and the written count disagree, the app says so. Rows a pattern skips (by pointing at a stitch pattern to repeat) are filled in and marked.
 
 It can't read charts, or scans that are only pictures. Those can be kept and looked at while counting by hand.
+
+## How a pattern is written
+
+`Parser.suggest` turns two counts into an instruction, such as 12 to 18 into `(1 sc, inc) x 6`. It spreads increases and decreases evenly, so change the wording if you placed them differently. `app/export.js` builds the PDF by hand, with no library. It uses the PDF's built-in fonts, which only have Western letters; the text version keeps everything. The tests read exported PDFs back in to check that nothing changed.
 
 ## Files
 

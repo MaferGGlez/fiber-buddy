@@ -216,6 +216,40 @@
     return rows;
   }
 
+  // ---------- writing a round ----------
+  // The other way round: from the counts before and after, what was probably done. '' when it can't tell.
+  function suggest({ prev, now, craft = 'crochet', stitch = '', begin = '', word = 'round' }) {
+    if (!(now > 0)) return '';
+    const over = word === 'row' ? 'across' : 'around';
+    const knit = craft === 'knit';
+    const k = knit ? (stitch === 'purl' ? 'p' : 'k') : stitch || 'sc';
+    const some = (n) => (knit ? `${k}${n}` : `${n} ${k}`);
+    if (!(prev > 0)) {
+      if (knit) return '';
+      if (begin === 'ring') return `${now} ${k} in MR`;
+      const skip = { sc: 1, hdc: 2, dc: 3, tr: 4 }[k] || 1;
+      return begin === 'chain' ? `ch ${now + skip}, ${k} in ${['2nd', '3rd', '4th', '5th'][skip - 1]} ch from hook and in each ch across` : '';
+    }
+    const more = now - prev;
+    if (!more) {
+      if (!knit) return `${k} in each st ${over}`;
+      if (stitch === 'rib') return prev < 2 ? '' : prev % 2 ? '*k1, p1; rep from * to last 1 st, k1' : '*k1, p1; rep from * to end';
+      return `${stitch === 'purl' ? 'Purl' : 'Knit'} ${over}`;
+    }
+    if (stitch === 'rib') return '';
+    const times = Math.abs(more);
+    const each = Math.floor(prev / times); // stitches for every increase or decrease
+    const left = prev % times;
+    const tail = left ? `, ${some(left)}` : '';
+    const group = (plain, special) => (plain > 0 ? `(${some(plain)}, ${special}) x ${times}${tail}` : knit ? `(${special}) x ${times}${tail}` : `${special} x ${times}${tail}`);
+    if (more > 0) {
+      if (each < 1) return '';
+      if (knit) return group(each, stitch === 'purl' ? 'm1p' : 'm1');
+      return each === 1 && !left ? `inc in each st ${over}` : group(each - 1, 'inc');
+    }
+    return each < 2 ? '' : group(each - 2, knit ? `${k}2tog` : 'dec');
+  }
+
   // ---------- reading the page ----------
   const KIND = '(?:rounds?|rnds?|rds?|rows?|vueltas?|vtas?|hileras?|filas?|carreras?|r|v)';
   const LABEL = new RegExp(`^[^\\w([]*(${KIND})\\s*[.#]?\\s*(\\d+)((?:\\s*(?:-|–|—|to|through|thru|&|and|,|y|al?)\\s*(?:(?:rounds?|rnds?|rows?|r)\\.?\\s*)?\\d+)*)`
@@ -513,5 +547,5 @@
     return { tools: [...tools].sort((a, b) => a - b), weight, materials: materials.map((m) => m.text.trim().slice(0, 160)) };
   }
 
-  root.Parser = { parse, countStitches, given, run, tidy, readLabel, heading, WEIGHTS: WEIGHTS.map((w) => w[0]).reverse() };
+  root.Parser = { parse, suggest, countStitches, given, run, tidy, readLabel, heading, WEIGHTS: WEIGHTS.map((w) => w[0]).reverse() };
 })(window);

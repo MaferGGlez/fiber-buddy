@@ -113,6 +113,7 @@ summary .icon { transition: rotate .2s; color: var(--ink-2); } details[open] sum
 .line b { font-family: var(--head); }
 .line .st { font-weight: 650; text-align: right; }
 .line .note { grid-column: 2 / -1; }
+.warn[hidden] { display: none; }
 .warn { background: var(--butter); color: var(--on); border-radius: 12px; padding: 3px 10px; font-size: 14px; grid-column: 2 / -1; justify-self: start; }
 .tip { background: var(--butter); color: var(--on); border-radius: 20px; padding: 14px 16px; display: grid; gap: 4px; }
 .tip strong { font-family: var(--head); }
@@ -176,3 +177,17 @@ input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } input[type=color
 #toast { position: fixed; z-index: 20; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); translate: -50% 0; max-width: calc(100vw - 36px); width: max-content; background: var(--ink); color: var(--page); padding: 12px 20px; border-radius: 24px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- writing a pattern ---------- */
+.writing { height: auto; min-height: 100dvh; grid-template-rows: auto minmax(190px, 1fr) auto; }
+.writing .stage > .row .btn { min-height: 44px; }
+.writing .panel .field { gap: 8px; }
+.writing select { width: auto; min-height: 44px; padding: 6px 12px; }
+.writing textarea { min-height: 74px; }
+.stepper { display: flex; align-items: center; gap: 6px; }
+.stepper button { width: 52px; height: 52px; border-radius: 50%; background: var(--card); font-size: 28px; font-weight: 600; line-height: 1; text-align: center; }
+.stepper input { width: 92px !important; min-height: 60px !important; text-align: center; font-family: var(--head); font-weight: 800; font-size: 30px !important; padding: 8px 4px 2px !important; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+button.pill { min-height: 44px; padding: 6px 16px; border-radius: 22px; background: var(--card); }
+button.pill[aria-pressed=true] { background: var(--tint); color: var(--on); }
+.check input:checked + .plain { color: inherit; text-decoration: none; }

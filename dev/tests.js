@@ -1,5 +1,7 @@
 'use strict';
 // Every pattern in here was written for these tests. Never paste in one that somebody sells.
+// Browsers stop animation frames in a hidden tab, and pdf.js waits for them to draw a page.
+window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 0);
 const P = window.Parser;
 const results = [];
 function test(name, fn) { try { fn(); results.push([true, name]); } catch (e) { results.push([false, `${name}: ${e.message}`]); } }
@@ -117,10 +119,62 @@ test('sections without rounds become steps', () => {
   const p = read('Leaf\nRow 1: 5 sc (5)\nRow 2: 5 sc (5)\n\nFinishing:\nSew the two leaves together and weave in the ends.');
   eq(p.parts.map((q) => [q.name, !!q.rows[0].step]), [['Leaf', false], ['Finishing', true]]);
 });
+test('suggested instructions always make the count asked for', () => {
+  const s = (o) => P.suggest(o);
+  eq([s({ now: 6, begin: 'ring' }), s({ prev: 6, now: 12 }), s({ prev: 12, now: 18 }), s({ prev: 18, now: 12 }), s({ prev: 20, now: 23 }), s({ prev: 18, now: 18 })], ['6 sc in MR', 'inc in each st around', '(1 sc, inc) x 6', '(1 sc, dec) x 6', '(5 sc, inc) x 3, 2 sc', 'sc in each st around']);
+  eq([s({ prev: 20, now: 20, craft: 'knit', word: 'row' }), s({ prev: 20, now: 18, craft: 'knit' }), s({ now: 20, craft: 'knit' })], ['Knit across', '(k8, k2tog) x 2', '']);
+  let tried = 0;
+  for (const [craft, list] of [['crochet', ['sc', 'hdc', 'dc', 'tr']], ['knit', ['knit', 'purl', 'rib']]]) {
+    for (const stitch of list) for (let prev = 1; prev <= 60; prev++) for (let now = 1; now <= 125; now++) {
+      const t = s({ prev, now, craft, stitch });
+      if (!t) continue;
+      tried += 1;
+      eq(sum(t, prev), [prev, now], `${craft} ${prev} to ${now}: ${t}`);
+    }
+  }
+  if (tried < 10000) throw new Error(`only ${tried} tried`);
+});
 test('a print-friendly copy is not read twice', () => eq(read(`${BEAR}\nEasy Print Version\n${BEAR}`).parts.length, 2));
 test('plain numbered rounds', () => eq(counts(read('Ball\n1. 6 sc in MR (6)\n2. inc around (12)\n3. sc around (12)').parts[0]), [6, 12, 12]));
 test('nothing to find', () => eq(read('Hello\nThis is a chart-only pattern.').parts, []));
 
+// Write a pattern, make the PDF, then read it back in the way an uploaded one is read.
+const row = (n, st, text, before = '') => ({ n, st, text, before });
+const flat = (p) => p.parts.map((q) => [q.name, q.make, q.rows.map((r) => [r.n, r.text.replace(/ \(\d+\)$/, ''), r.st, r.before || ''])]);
+const FROG = { title: 'Test Frog', craft: 'crochet', materials: ['3.5 mm crochet hook', 'Stuffing'], parts: [
+  { name: 'Head', make: 1, after: 'Fasten off.', rows: [row(1, 6, '6 sc in MR'), row(2, 12, 'inc in each st around'), row(3, 18, '(1 sc, inc) x 6'), row(4, 18, 'sc in each st around'), row(5, 18, 'sc in each st around'), row(6, 12, '(1 sc, dec) x 6', 'Add the eyes.')] },
+  { name: 'Legs', make: 2, after: '', rows: [row(1, 5, '5 sc in MR'), row(2, 10, 'inc in each st around'), row(3, 10, 'sc in each st around')] }] };
+const SCARF = { title: 'Test Scarf', craft: 'knit', materials: ['4 mm needles'], parts: [{ name: 'Scarf', make: 1, word: 'row', start: 20, after: 'Bind off.', rows: [row(1, 20, 'Knit across', 'Cast on 20 stitches.'), ...Array.from({ length: 119 }, (_, i) => row(i + 2, 20, i % 2 ? 'Knit across' : 'Purl across'))] }] };
+async function later(name, fn) { try { await fn(); results.push([true, name]); } catch (e) { results.push([false, `${name}: ${e.message}`]); } }
+async function back(t, extra) { const pdf = await window.Exporter.pdf(t, extra); const got = await window.Reader.read(new File([pdf.blob], 'x.pdf')); return { pdf, p: P.parse(got.lines), title: got.title }; }
+(async () => {
+  await later('an exported pattern reads back the same', async () => {
+    const { p, title } = await back(FROG, { by: 'Tester', notes: 'Sew the legs on.' });
+    eq(flat(p), flat(FROG)); eq([title, p.craft, p.tools], ['Test Frog', 'crochet', [3.5]]);
+  });
+  await later('a long knitted one runs over several pages', async () => {
+    const { pdf, p } = await back(SCARF, {});
+    if (pdf.pages < 3) throw new Error(`only ${pdf.pages} pages`);
+    eq(flat(p), flat(SCARF));
+  });
+  await later('the words can be seen on the first page', async () => {
+    const pdf = await window.Exporter.pdf(FROG, {});
+    const doc = await window.Reader.openPdf(pdf.blob);
+    const c = await window.Reader.drawPage(doc, 1, 600);
+    const top = Math.ceil(c.height * 0.26); // below the coloured band
+    const d = c.getContext('2d').getImageData(0, top, c.width, Math.floor(c.height * 0.9) - top).data;
+    let dark = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 250) dark += 1;
+    if (dark < 1000) throw new Error(`only ${dark} dark dots`);
+  });
+  await later('letters it cannot print are reported', async () => {
+    eq([(await window.Exporter.pdf({ ...FROG, title: 'Niño’s café – “été” 🐸' }, {})).lost, (await window.Exporter.pdf(FROG, { notes: 'かえる' })).lost, (await window.Exporter.pdf(FROG, { notes: 'Fun 🐸 (a \\ b)' })).lost], [false, true, false]);
+  });
+  finish();
+})();
+function finish() {
+
 const bad = results.filter((r) => !r[0]);
 document.getElementById('summary').textContent = bad.length ? `${bad.length} of ${results.length} failed` : `All ${results.length} passed`;
 for (const [ok, name] of results) { const li = document.createElement('li'); li.textContent = `${ok ? '✓' : '✗'} ${name}`; if (!ok) li.className = 'fail'; document.getElementById('results').append(li); }
+}

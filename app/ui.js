@@ -595,11 +595,13 @@
     const area = h('textarea', { rows: 9, placeholder: 'Rnd 1: 6 sc in MR (6)\nRnd 2: inc x 6 (12)…' });
     const title = text('', { maxlength: 80, placeholder: 'e.g. Little frog' });
     const err = h('p.error', { role: 'alert' });
+    let kept = null; // a file that couldn't be read, so pasted text can still go with it
     const show = (...kids) => box.replaceChildren(...kids.filter(Boolean));
     const start = () => show(h('div.empty.card', null, spider('read', '#ff8f7a'), h('p', null, 'Choose a PDF, Word or text file. It’s read on this device and never uploaded anywhere.'), err, btn('Choose a file', () => pick.click(), 'main wide'), btn('Paste the text instead', paste, 'wide')), pick);
-    const paste = () => { err.textContent = ''; show(field('Pattern name', title), field('Pattern text', area), err, btn('Find the rounds', () => { const f = P.parse(area.value.split('\n')); if (!f.parts.length) { err.textContent = 'No rounds found. Start each line with its number, like “Rnd 1: 6 sc in MR (6)”.'; return; } keepPattern(f, title.value.trim() || 'My pattern'); }, 'main wide')); title.focus(); };
+    const paste = () => { err.textContent = ''; show(kept ? h('p.muted', null, 'The original file will be kept with it.') : null, field('Pattern name', title), field('Pattern text', area), err, btn('Find the rounds', () => { const f = P.parse(area.value.split('\n')); if (!f.parts.length) { err.textContent = 'No rounds found. Start each line with its number, like “Rnd 1: 6 sc in MR (6)”.'; return; } keepPattern(f, title.value.trim() || 'My pattern', ...(kept || [])); }, 'main wide')); title.focus(); };
     async function load(file) {
       if (!file) return;
+      kept = null;
       pick.value = '';
       err.textContent = '';
       show(h('div.empty.card', { role: 'status' }, spider('read', '#ff8f7a'), h('h2', null, 'Reading…'), h('p.muted', null, file.name)));
@@ -610,7 +612,9 @@
         const type = r.type === 'text' ? '' : r.type;
         if (f.parts.length) return keepPattern(f, name, file, type);
         const empty = !r.lines.some((l) => (l.text || l).trim && (l.text || l).trim());
-        show(h('div.empty.card', null, spider('asleep', '#ff8f7a'), h('h2', null, 'I couldn’t find any rounds'), h('p', null, empty ? 'This file is made of pictures, so there’s no text to read. You can keep it to look at while you count by hand.' : 'It may use a chart, or number its rounds in a way I don’t know. You can keep it and count by hand, or paste the rounds yourself.'), btn('Keep it and count by hand', () => keepPattern(f, name, file, type), 'main wide'), btn('Paste the rounds', paste, 'wide')));
+        kept = [file, type];
+        title.value = name;
+        show(h('div.empty.card', null, spider('asleep', '#ff8f7a'), h('h2', null, empty ? 'This one is all pictures' : 'I couldn’t find any rounds'), h('p', null, empty ? 'Its pages are photos of the words, so there’s no text for me to read. Most phones can copy words out of a picture:' : 'It may use a chart, or number its rounds in a way I don’t know. You can keep it and count by hand, or paste the rounds yourself.'), empty ? h('ol.how', null, h('li', null, 'Take a screenshot of a page and open it in Photos.'), h('li', null, 'Hold a finger on the words, select them and tap Copy. If there are two columns, copy one at a time.'), h('li', null, 'Paste them here, one after the other.')) : null, btn('Paste the rounds', paste, 'main wide'), btn('Keep it and count by hand', () => keepPattern(f, name, file, type), 'wide')));
       } catch (e) {
         err.textContent = e && e.name === 'PasswordException' ? 'This PDF is locked with a password. Save an unlocked copy and try that one.' : e && e.message === 'kind' ? 'I can read PDF, Word (.docx) and text files. This looks like something else.' : 'This file could not be opened. It may be damaged.';
         start();

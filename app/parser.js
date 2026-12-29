@@ -308,12 +308,12 @@
   }
 
   function makeCount(text) {
-    const m = text.match(new RegExp(`\\b(?:make|work|knit|crochet) (?:x ?)?(${NUM})\\b(?! ?(?:sc|dc|hdc|st|sts|rows?|rounds?|ch))|\\b[x×] ?(\\d+)\\b|\\((\\d+)x?\\)$`, 'i'));
-    const n = m ? num(m[1] || m[2] || m[3]) : /\((?:front (?:&|and) back|back (?:&|and) front)\)/i.test(text) ? 2 : 1;
+    const m = text.match(new RegExp(`\\b(?:make|work|knit|crochet) (?:x ?)?(${NUM})\\b(?! ?(?:sc|dc|hdc|st|sts|rows?|rounds?|ch))|\\b[x×] ?(\\d+)\\b|\\((\\d+)x?\\)$|\\b(\\d+) ?(?:pcs?|pieces?)\\b`, 'i'));
+    const n = m ? num(m[1] || m[2] || m[3] || m[4]) : /\((?:front (?:&|and) back|back (?:&|and) front)\)/i.test(text) ? 2 : 1;
     return n > 0 && n <= 50 ? n : 1;
   }
   const cleanName = (name) => {
-    const n = name.replace(/^attaching (?:the )?/i, '').replace(/^the /i, '').replace(/\(?\s*\b(?:make|x|×) ?(?:\d+|two|three|four|five|six|eight)\b\s*\)?/i, '').replace(/\s*\((\d+)x?\)$/, '').trim() || name;
+    const n = name.replace(/^attaching (?:the )?/i, '').replace(/^the /i, '').replace(/\(?\s*\b(?:make|x|×) ?(?:\d+|two|three|four|five|six|eight)\b\s*\)?/i, '').replace(/\s*\((\d+)x?\)$/, '').replace(/[\s,(–-]*\b\d+ ?(?:pcs?|pieces?)\b\.?\)?/i, '').trim() || name;
     const s = /[a-z]/.test(n) ? n : n.toLowerCase();
     return s[0].toUpperCase() + s.slice(1);
   };
@@ -330,13 +330,17 @@
     const usual = sizes[sizes.length >> 1] || 0;
     const labelled = lines.some((l) => readLabel(l.text));
     if (!labelled) {
-      // Some patterns number their rounds with nothing but "1." or "1)".
+      // Some patterns number their rounds with nothing but "1.", "1)", "01:" or "04-06:".
       let n = 0;
       lines = lines.map((l) => {
-        const m = l.text.match(/^(\d+)\s*[.):-]\s+(.*)$/);
-        if (!m || !STITCHY.test(m[2]) || (Number(m[1]) !== n + 1 && m[1] !== '1')) return l;
-        n = Number(m[1]);
-        return { ...l, text: `Rnd ${n}: ${m[2]}` };
+        const m = l.text.match(/^(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?\s*([.):-])\s+(.*)$/);
+        if (!m || !STITCHY.test(m[4])) return l;
+        const from = Number(m[1]);
+        const to = m[2] ? Number(m[2]) : from;
+        // A colon is a clear sign, so a round that couldn't be read doesn't lose the ones after it.
+        if (to < from || (from !== 1 && (from <= n || from > n + (m[3] === ':' ? 6 : 1)))) return l;
+        n = to;
+        return { ...l, text: `Rnd${to > from ? `s ${from}-${to}` : ` ${from}`}: ${m[4]}` };
       });
     }
 

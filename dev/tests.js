@@ -136,6 +136,16 @@ test('suggested instructions always make the count asked for', () => {
 });
 test('a print-friendly copy is not read twice', () => eq(read(`${BEAR}\nEasy Print Version\n${BEAR}`).parts.length, 2));
 test('plain numbered rounds', () => eq(counts(read('Ball\n1. 6 sc in MR (6)\n2. inc around (12)\n3. sc around (12)').parts[0]), [6, 12, 12]));
+test('bare numbers with ranges, and a part made of several pieces', () => {
+  const p = read('Paws 4pcs\nStuff lightly.\n01: MR, 5sc. (5)\n02: 5inc. (10)\n03-05: 10sc. (3 rounds)\n06: 3sc, 2invdec, 3sc. (8)\nFO, hide the tail.\nTail + Back\n01: MR, 4sc. (4)\n02–03: 4sc. (2 rounds)\n04: 1sc on the tail,\n9sc on the back,\n(Pinch the edges so that\nthey meet)\n3sc on the tail. (13)\nKeep going.\n05: 13sc. (13)');
+  eq(p.parts.map((q) => [q.name, q.make, counts(q)]), [['Paws', 4, [5, 10, 10, 10, 10, 8]], ['Tail + Back', 1, [4, 4, 4, 13, 13]]]);
+  eq([p.parts[0].after, p.parts[1].rows[4].before], ['FO, hide the tail.', 'Keep going.']);
+});
+test('one unreadable bare round does not lose the rest', () => {
+  const p = read('Ball\n01: MR, 6sc. (6)\n02: 6inc. (12)\nO3: l2sc\n04: 12sc. (12)\n05: 6invdec. (6)');
+  eq([p.parts.length, counts(p.parts[0]).slice(-2), p.parts[0].rows.map((r) => r.n)], [1, [12, 6], [1, 2, 3, 4, 5]]);
+});
+test('numbered tips are not rounds', () => eq(read('Tips\n1. Read everything first.\n2. Count each stitch.\n\nBall\nRnd 1: 6 sc in MR (6)').parts.map((q) => [q.name, q.rows.length]), [['Ball', 1]]));
 test('nothing to find', () => eq(read('Hello\nThis is a chart-only pattern.').parts, []));
 
 // Write a pattern, make the PDF, then read it back in the way an uploaded one is read.

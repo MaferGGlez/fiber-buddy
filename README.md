@@ -30,7 +30,7 @@ A stitch count comes from one of three places:
 
 When the instructions and the written count disagree, the app says so. Rows a pattern skips (by pointing at a stitch pattern to repeat) are filled in and marked.
 
-It can't read charts, or scans that are only pictures. Those can be kept and looked at while counting by hand.
+It can't read charts, or files whose pages are only pictures. Those can be kept and looked at while counting by hand, or their text can be copied with the phone and pasted in (the original stays attached).
 
 ## How a pattern is written
 

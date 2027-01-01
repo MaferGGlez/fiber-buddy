@@ -34,7 +34,7 @@
     id: okId(p.id), name: str(p.name, 60) || 'My project', craft: p.craft === 'knit' ? 'knit' : 'crochet',
     status: STATUSES.includes(p.status) ? p.status : 'active', theme: THEMES.includes(p.theme) ? p.theme : THEMES[0],
     pattern: first ? first.id : null, size: first ? first.size : 0, more,
-    yarns: list(p.yarns, 40).map((y) => ({ id: okId(obj(y).id), use: dec(obj(y).use, 1) })),
+    yarns: list(p.yarns, 40).map((y) => ({ id: okId(obj(y).id), use: dec(obj(y).use, 1), left: p.status === 'done' && ![null, undefined, ''].includes(obj(y).left) ? Math.min(dec(obj(y).use, 1), dec(obj(y).left)) : null })), // left: what remained of it when the project was finished
     tools: list(p.tools, 30).map((n) => dec(n)).filter(Boolean),
     materials: list(p.materials, 200).map((m) => ({ text: str(obj(m).text), done: !!obj(m).done })).filter((m) => m.text),
     notes: str(p.notes, 5000), photo: !!p.photo, writing: !!p.writing && !!p.pattern, stitch: str(p.stitch, 10),

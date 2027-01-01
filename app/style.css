@@ -197,3 +197,9 @@ button.pill[aria-pressed=true] { background: var(--tint); color: var(--on); }
 .extra { align-items: end; }
 .extra .field { flex: 1; min-width: 0; }
 .extra .round { background: var(--soft); margin-bottom: 3px; }
+.item.plain { padding: 0; min-height: 0; }
+.fill { padding: 8px 0; }
+.fill input { width: 110px !important; text-align: center; }
+.used .tile { opacity: .65; }
+.card button.pill { background: var(--soft); font-size: 16px; min-width: 58px; justify-content: center; }
+.card button.pill[aria-pressed=true] { background: var(--btn); color: var(--btn-ink); }

@@ -6,8 +6,8 @@ Everything is stored only on the device; the app has no server and sends nothing
 - **Projects**: yarn, hook or needle sizes, things you need, notes, a photo, and a round counter. A project can combine several patterns, and you can skip the parts you don't need.
 - **Round counter**: tap when a round is done. It shows the instructions, how many stitches you should have, and reminders at the right moment. The spider spins a web in the project's yarn color as you go: a finished part is a finished web.
 - **Patterns**: reads a PDF, Word (.docx) or text file into parts, rounds and stitch counts. Every round can be edited.
-- **Write your own**: log the stitches of each round as you make it. The app writes the instruction from the change in count, you can edit it, and at the end it makes a PDF (or plain text) to keep or share.
-- **Yarn shelf**: brand, color, dye lot, type (chenille, bouclé…), weight, fiber, hook or needle size, skeins. Projects pick from the shelf, and it shows what's still free. **Read a label** fills in the form from the words on a yarn label: the phone's camera reads them (Scan Text on an iPhone) and `app/label.js` sorts them, in several languages.
+- **Write your own**: log the stitches of each round as you make it. The app writes the instruction from the change in count, you can edit it, and at the end it makes a PDF (or plain text) to keep or share. A project that only counts rounds can switch to this at any time with **Log stitches**, and the rounds already counted can be filled in.
+- **Yarn shelf**: brand, color, dye lot, type (chenille, bouclé…), weight, fiber, hook or needle size, skeins. Projects pick from the shelf, and it shows what's still free. When a project is finished it asks how much of each yarn is left, and yarn that is used up leaves the shelf. **Read a label** fills in the form from the words on a yarn label: the phone's camera reads them (Scan Text on an iPhone) and `app/label.js` sorts them, in several languages.
 
 ## Getting it on the phone
 
